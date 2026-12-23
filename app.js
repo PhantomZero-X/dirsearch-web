@@ -5,6 +5,9 @@ const ALL_EXTENSIONS = ["php", "html", "js", "json", "xml", "txt", "bak", "zip",
 let selectedExtensions = new Set(["php", "html", "js", "json", "txt"]);
 let currentWordlist = { entries: [], count: 0 };
 let allResults = [];
+let backend = { online: false, authRequired: false, dirsearchInstalled: false, version: null };
+let currentJob = null;
+let pollTimer = null;
 let filteredResults = [];
 
 const SAMPLE = [
@@ -116,7 +119,7 @@ function updateCommand() {
     msg.textContent = built.target.error;
     msg.className = "field-msg error";
   } else {
-    msg.textContent = "Target locked: " + built.target.host + " — this page will not contact it.";
+    msg.textContent = "Target locked: " + built.target.host + " — scanned only from your machine, only when you click Run.";
     msg.className = "field-msg ok";
   }
 
@@ -145,6 +148,7 @@ function updateCommand() {
       : "dirsearch bundled list, ~4,000 entries";
   $("estimate").textContent = "≈ " + estimate.toLocaleString() + " requests (" + basis + ", rough)";
   saveConfig();
+  if (document.getElementById('run-settings')) updateRunSettings();
   return built;
 }
 
@@ -274,6 +278,220 @@ function restoreConfig() {
   if (Array.isArray(saved.extensions)) selectedExtensions = new Set(saved.extensions);
 }
 
+
+/* ---- Local backend: paste URL, click Run ---- */
+
+function backendHeaders() {
+  const headers = { "Content-Type": "application/json" };
+  const token = $("run-token").value.trim();
+  if (token) headers["X-Dirsearch-Token"] = token;
+  return headers;
+}
+
+function setRunMessage(text, kind) {
+  const msg = $("run-msg");
+  msg.textContent = text || "";
+  msg.className = "field-msg" + (kind ? " " + kind : "");
+}
+
+function updateRunSettings() {
+  const config = readConfig();
+  const ext = [...selectedExtensions, ...L.cleanList(config.customExtensions)].join(",") || "none";
+  $("run-settings").textContent =
+    "Uses step 02 settings: extensions " + ext +
+    " · threads " + config.threads +
+    " · max rate " + (Number(config.maxRate) > 0 ? config.maxRate + "/s" : "unlimited") +
+    " · delay " + config.delay + "s" +
+    " · recursion " + (config.recursive ? "depth " + config.depth : "off") +
+    " · exclude " + (config.excludeStatus || "nothing");
+}
+
+async function checkBackend() {
+  const status = $("backend-status");
+  const badge = $("backend-badge");
+  try {
+    if (!/^https?:$/.test(window.location.protocol)) throw new Error("not served over http");
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 2500);
+    const response = await fetch("api/health", { signal: controller.signal, cache: "no-store" });
+    clearTimeout(timer);
+    if (!response.ok) throw new Error("health " + response.status);
+    const data = await response.json();
+    if (!data.ok || data.service !== "dirsearch-web-backend") throw new Error("not our backend");
+    backend = {
+      online: true,
+      authRequired: !!data.authRequired,
+      dirsearchInstalled: !!data.dirsearchInstalled,
+      version: data.dirsearchVersion || null
+    };
+    $("run-token-wrap").hidden = !backend.authRequired;
+    $("backend-note").hidden = true;
+    if (backend.dirsearchInstalled) {
+      status.textContent = "Backend online · " + (backend.version || "dirsearch ready");
+      status.className = "pill ok";
+      badge.textContent = "Local backend · Paste URL, Run";
+      $("run-scan").disabled = false;
+      setRunMessage("Backend ready. Paste a URL you are authorized to test and hit Run.", "ok");
+    } else {
+      status.textContent = "Backend online · dirsearch missing";
+      status.className = "pill bad";
+      badge.textContent = "Backend online · dirsearch missing";
+      $("run-scan").disabled = true;
+      setRunMessage("Backend is up but dirsearch is not installed. Install backend/requirements.txt, then restart it.", "error");
+    }
+    loadHistory();
+  } catch {
+    backend = { online: false, authRequired: false, dirsearchInstalled: false, version: null };
+    status.textContent = "Backend offline";
+    status.className = "pill bad";
+    badge.textContent = "Browser tools · Backend offline";
+    $("backend-note").hidden = false;
+    $("run-scan").disabled = true;
+    setRunMessage("No local backend detected on this origin. Start it and open the local site to scan from here.", "");
+  }
+  updateRunSettings();
+}
+
+function renderJob(job) {
+  currentJob = job;
+  const running = ["queued", "running", "stopping"].includes(job.status);
+  $("run-progress").hidden = false;
+  $("run-results").hidden = false;
+  $("stop-scan").disabled = !running;
+  $("run-scan").disabled = running || !backend.online || !backend.dirsearchInstalled;
+  $("send-to-parser").disabled = !(job.findings && job.findings.length);
+  const labels = {
+    queued: "Queued", running: "Scanning…", stopping: "Stopping…",
+    completed: "Scan complete", stopped: "Scan stopped",
+    timeout: "Scan timed out", failed: "Scan failed", interrupted: "Scan interrupted"
+  };
+  $("run-status").textContent = (labels[job.status] || job.status) + " — " + job.target;
+  $("run-meta").textContent =
+    (job.findingCount != null ? job.findingCount : (job.findings || []).length) + " findings" +
+    (job.elapsedSeconds != null ? " · " + job.elapsedSeconds + "s" : "") +
+    (job.wordlistCount ? " · wordlist " + job.wordlistCount.toLocaleString() : " · bundled wordlist");
+  const bar = $("run-bar");
+  bar.className = "bar-fill progress-fill" + (running ? " running" : " done");
+  if (job.error) setRunMessage(job.error, job.status === "completed" ? "ok" : "error");
+  else if (job.status === "completed") {
+    setRunMessage("Done. " + (job.findings || []).length + " findings. Triage them below or send them to the parser.", "ok");
+  }
+  const findings = [...(job.findings || [])].sort((a, b) => {
+    const rank = { high: 0, medium: 1, low: 2, info: 3 };
+    return rank[a.priority] - rank[b.priority] || (a.status || 999) - (b.status || 999);
+  });
+  $("run-results-body").innerHTML = findings.slice(0, 500).map((r) => {
+    const href = /^https?:\/\//i.test(r.url) ? r.url : null;
+    const pathCell = href
+      ? '<a href="' + escapeHtml(href) + '" rel="noopener noreferrer" target="_blank">' + escapeHtml(r.path) + "</a>"
+      : escapeHtml(r.path);
+    return "<tr><td>" + statusPill(r.status) + '</td><td class="path">' + pathCell + "</td><td>" +
+      L.formatBytes(r.size) + "</td><td class=\"path\">" + escapeHtml(r.redirect || "—") +
+      '</td><td><span class="pill ' + r.priority + '">' + r.priority + "</span></td></tr>";
+  }).join("") || '<tr><td colspan="5">' + (running ? "Scanning… findings will land here live." : "No findings. Either clean, or your wordlist missed. Both happen.") + "</td></tr>";
+  $("run-log").textContent = (job.log || []).join("\n");
+}
+
+async function pollJob(jobId) {
+  try {
+    const response = await fetch("api/scans/" + jobId, { headers: backendHeaders(), cache: "no-store" });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || ("HTTP " + response.status));
+    renderJob(data.scan);
+    if (["queued", "running", "stopping"].includes(data.scan.status)) {
+      pollTimer = setTimeout(() => pollJob(jobId), 1000);
+    } else {
+      loadHistory();
+    }
+  } catch (error) {
+    setRunMessage("Lost contact with the backend: " + error.message, "error");
+    $("stop-scan").disabled = true;
+  }
+}
+
+async function loadHistory() {
+  if (!backend.online) return;
+  try {
+    const response = await fetch("api/scans", { headers: backendHeaders(), cache: "no-store" });
+    if (!response.ok) return;
+    const data = await response.json();
+    const scans = data.scans || [];
+    $("run-history-wrap").hidden = !scans.length;
+    const wrap = $("run-history");
+    wrap.innerHTML = "";
+    for (const scan of scans.slice(0, 8)) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "chip";
+      btn.textContent = scan.host + " · " + scan.status + " · " + scan.findingCount;
+      btn.addEventListener("click", () => renderJob(scan));
+      wrap.appendChild(btn);
+    }
+  } catch { /* history is optional */ }
+}
+
+async function startScan() {
+  if (!backend.online) { setRunMessage("Backend offline. Start it first, genius.", "error"); return; }
+  if (!$("run-authorized").checked) {
+    setRunMessage("Tick the authorization box first. No confirmation, no scan.", "error");
+    return;
+  }
+  const config = readConfig();
+  const source = $("run-wordlist-source").value;
+  const payload = {
+    target: $("run-target").value,
+    authorized: true,
+    extensions: [...selectedExtensions, ...L.cleanList(config.customExtensions)],
+    threads: Number(config.threads),
+    maxRate: Number(config.maxRate),
+    delay: Number(config.delay),
+    timeout: Number(config.timeout),
+    recursive: config.recursive,
+    depth: Number(config.depth),
+    followRedirects: config.followRedirects,
+    forceExtensions: config.forceExtensions,
+    randomAgent: config.randomAgent,
+    crawl: config.crawl,
+    findBackup: config.findBackup,
+    includeStatus: config.includeStatus,
+    excludeStatus: config.excludeStatus,
+    wordlistCategories: source === "categories" ? config.wordlistCategories : "",
+    wordlistText: source === "generated" ? currentWordlist.entries.join("\n") : null
+  };
+  $("run-scan").disabled = true;
+  setRunMessage("Starting scan…", "");
+  try {
+    const response = await fetch("api/scans", {
+      method: "POST",
+      headers: backendHeaders(),
+      body: JSON.stringify(payload)
+    });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || ("HTTP " + response.status));
+    try { sessionStorage.setItem("dirsearch-web-token", $("run-token").value); } catch { /* ignore */ }
+    renderJob(data.scan);
+    clearTimeout(pollTimer);
+    pollTimer = setTimeout(() => pollJob(data.scan.id), 600);
+  } catch (error) {
+    setRunMessage(error.message, "error");
+    $("run-scan").disabled = false;
+  }
+}
+
+async function stopScan() {
+  if (!currentJob) return;
+  try {
+    const response = await fetch("api/scans/" + currentJob.id + "/stop", {
+      method: "POST", headers: backendHeaders()
+    });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || ("HTTP " + response.status));
+    setRunMessage("Stopping scan…", "");
+  } catch (error) {
+    setRunMessage(error.message, "error");
+  }
+}
+
 function init() {
   restoreConfig();
   renderExtensionChips();
@@ -362,6 +580,27 @@ function init() {
       /^https?:\/\//i.test(r.url) ? r.url : (base.ok ? new URL(r.path, base.url).toString() : r.path));
     copyText(urls.join("\n"), urls.length + " URLs copied");
   });
+
+  /* Run panel wiring */
+  try { $("run-token").value = sessionStorage.getItem("dirsearch-web-token") || ""; } catch { /* ignore */ }
+  $("run-target").value = $("target").value;
+  $("run-target").addEventListener("input", () => { $("target").value = $("run-target").value; updateCommand(); });
+  $("target").addEventListener("input", () => { $("run-target").value = $("target").value; });
+  $("run-profile").addEventListener("change", () => applyProfile($("run-profile").value));
+  document.querySelectorAll(".profile").forEach((btn) =>
+    btn.addEventListener("click", () => { $("run-profile").value = btn.dataset.profile; }));
+  $("run-scan").addEventListener("click", startScan);
+  $("stop-scan").addEventListener("click", stopScan);
+  $("send-to-parser").addEventListener("click", () => {
+    if (!currentJob || !currentJob.findings.length) return;
+    $("results-input").value = currentJob.findings.map((f) =>
+      f.status + " - " + (f.size == null ? "0B" : f.size + "B") + " - " + f.url +
+      (f.redirect ? " -> " + f.redirect : "")).join("\n");
+    parseAndRender();
+    document.getElementById("results").scrollIntoView({ behavior: "smooth" });
+    toast("Findings sent to parser");
+  });
+  checkBackend();
 }
 
 document.addEventListener("DOMContentLoaded", init);

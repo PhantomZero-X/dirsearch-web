@@ -3,20 +3,20 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Dirsearch Web — Browser-only command, wordlist &amp; results tool</title>
-  <meta name="description" content="Unofficial browser-only companion for dirsearch: build a safe scan command, generate a custom wordlist, and parse scan results. No scanning runs in your browser and no target is contacted.">
+  <title>Dirsearch Web — Paste URL, click Run (local backend)</title>
+  <meta name="description" content="Unofficial dirsearch companion: paste a URL and run the scan from the website via a local backend on your machine, or build commands and wordlists and parse results in the browser.">
   <meta name="robots" content="index,follow">
   <link rel="canonical" href="https://phantomzero-x.github.io/dirsearch-web/">
   <meta property="og:type" content="website">
-  <meta property="og:title" content="Dirsearch Web — Browser-only MVP">
-  <meta property="og:description" content="Build the dirsearch command, generate the wordlist, parse the results. The scan itself runs on your machine, where it belongs.">
+  <meta property="og:title" content="Dirsearch Web — Paste URL, click Run">
+  <meta property="og:description" content="Paste a URL, click Run, watch dirsearch findings live. The scan runs on your machine via the local backend, where it belongs.">
   <meta property="og:url" content="https://phantomzero-x.github.io/dirsearch-web/">
   <meta name="theme-color" content="#070b0f">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="stylesheet" href="styles.css">
   <script type="application/ld+json">
-  {"@context":"https://schema.org","@type":"WebApplication","name":"Dirsearch Web","applicationCategory":"SecurityApplication","operatingSystem":"Any","url":"https://phantomzero-x.github.io/dirsearch-web/","description":"Unofficial browser-only companion for dirsearch: command builder, wordlist builder, and results parser. No scanning runs in the browser.","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"}}
+  {"@context":"https://schema.org","@type":"WebApplication","name":"Dirsearch Web","applicationCategory":"SecurityApplication","operatingSystem":"Any","url":"https://phantomzero-x.github.io/dirsearch-web/","description":"Unofficial dirsearch companion with a local backend: paste URL, click Run, plus command builder, wordlist builder, and results parser.","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"}}
   </script>
 </head>
 <body>
@@ -25,8 +25,9 @@
       <span class="brand-mark" aria-hidden="true">~/</span>
       <span>Dirsearch <strong>Web</strong></span>
     </a>
-    <span class="badge badge-safe">Browser-only · No scanning</span>
+    <span class="badge badge-safe" id="backend-badge">Checking backend…</span>
     <nav class="nav" aria-label="Sections">
+      <a href="#run">Run</a>
       <a href="#command">Command</a>
       <a href="#wordlist">Wordlist</a>
       <a href="#results">Results</a>
@@ -38,10 +39,10 @@
   <main id="top" class="wrap">
     <section class="hero">
       <p class="eyebrow">Unofficial companion for maurosoria/dirsearch</p>
-      <h1>Build the scan.<br>Parse the loot.<br><span class="accent">No fake browser scanning.</span></h1>
-      <p class="lede">This site never contacts your target. It builds a correct <code>dirsearch</code> command, generates a custom wordlist, and turns raw scan output into a filterable report. The actual scan runs on your machine, with your authorization, under your control.</p>
+      <h1>Paste URL. Click Run.<br><span class="accent">Scan runs on your machine.</span></h1>
+      <p class="lede">Run the included local backend, paste a target URL, and dirsearch executes on your machine with live results in this page. No backend running? The command builder, wordlist builder, and results parser below still work entirely in your browser.</p>
       <div class="hero-actions">
-        <a class="btn btn-primary" href="#command">Build a command</a>
+        <a class="btn btn-primary" href="#run">Run a scan</a>
         <a class="btn" href="#results">Parse results</a>
       </div>
       <div class="notice" role="note">
@@ -49,17 +50,94 @@
         <span>Only scan sites you own or have explicit permission to test. A 403 is not a vulnerability, an exposed <code>.env</code> is not permission, and “I was just checking” is not a legal defense.</span>
       </div>
       <ul class="hero-stats" aria-label="What this tool does">
-        <li><strong>0</strong><span>requests sent to targets</span></li>
-        <li><strong>100%</strong><span>local in your browser</span></li>
-        <li><strong>3</strong><span>tools: command · wordlist · results</span></li>
+        <li><strong>1</strong><span>URL + one Run button</span></li>
+        <li><strong>100%</strong><span>scan runs on your machine</span></li>
+        <li><strong>4</strong><span>tools: run · command · wordlist · results</span></li>
         <li><strong>GPLv2</strong><span>upstream license respected</span></li>
       </ul>
+    </section>
+
+
+    <section id="run" class="panel panel-run" aria-labelledby="run-title">
+      <div class="panel-head">
+        <div>
+          <p class="step">01 · Run scan</p>
+          <h2 id="run-title">Paste URL. Click Run.</h2>
+        </div>
+        <p class="panel-note"><span class="pill" id="backend-status">Checking backend…</span></p>
+      </div>
+      <div class="notice backend-note" id="backend-note" role="note" hidden>
+        <strong>Backend offline.</strong>
+        <span>This public page cannot scan by itself. Clone the repo and start the local backend, then open the local site:
+        <code>git clone https://github.com/PhantomZero-X/dirsearch-web.git &amp;&amp; cd dirsearch-web &amp;&amp; bash backend/run.sh</code>
+        then visit <code>http://127.0.0.1:8000/</code>. Windows: <code>backend\run.bat</code>. Docker: see the backend README.</span>
+      </div>
+      <div class="grid grid-run">
+        <div class="field field-wide">
+          <label for="run-target">Target URL <span class="hint">you own / are authorized to test</span></label>
+          <input id="run-target" type="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://example.com" value="https://example.com">
+        </div>
+        <div class="field">
+          <label for="run-profile">Profile</label>
+          <select id="run-profile">
+            <option value="polite">Polite — slow, low noise</option>
+            <option value="standard" selected>Standard</option>
+            <option value="deep">Deep — recursive, louder</option>
+            <option value="api">API hunt</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="run-wordlist-source">Wordlist</label>
+          <select id="run-wordlist-source">
+            <option value="bundled" selected>dirsearch bundled dictionary</option>
+            <option value="generated">Generated in step 03</option>
+            <option value="categories">Bundled categories from step 02</option>
+          </select>
+        </div>
+        <div class="field" id="run-token-wrap" hidden>
+          <label for="run-token">Backend token</label>
+          <input id="run-token" type="password" autocomplete="off" placeholder="DIRSEARCH_WEB_TOKEN value">
+        </div>
+      </div>
+      <p class="panel-note run-settings" id="run-settings"></p>
+      <div class="toggle-row">
+        <label class="toggle"><input id="run-authorized" type="checkbox"> I own this target or am authorized to test it</label>
+      </div>
+      <div class="command-actions">
+        <button type="button" class="btn btn-primary btn-run" id="run-scan" disabled>Run scan</button>
+        <button type="button" class="btn" id="stop-scan" disabled>Stop</button>
+        <button type="button" class="btn" id="send-to-parser" disabled>Send findings to parser</button>
+      </div>
+      <p class="field-msg" id="run-msg" aria-live="polite"></p>
+      <div class="progress-wrap" id="run-progress" hidden>
+        <div class="progress-head">
+          <span id="run-status">Idle</span>
+          <span class="estimate" id="run-meta"></span>
+        </div>
+        <div class="bar-track"><div class="bar-fill progress-fill" id="run-bar"></div></div>
+      </div>
+      <div id="run-results" hidden>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Status</th><th>Path</th><th>Size</th><th>Redirect</th><th>Priority</th></tr></thead>
+            <tbody id="run-results-body"></tbody>
+          </table>
+        </div>
+        <details class="log-details">
+          <summary>Scan log</summary>
+          <pre class="run-log"><code id="run-log"></code></pre>
+        </details>
+      </div>
+      <div id="run-history-wrap" hidden>
+        <h3 class="history-title">Recent scans</h3>
+        <div class="chip-row" id="run-history"></div>
+      </div>
     </section>
 
     <section id="command" class="panel" aria-labelledby="command-title">
       <div class="panel-head">
         <div>
-          <p class="step">01 · Command builder</p>
+          <p class="step">02 · Command builder</p>
           <h2 id="command-title">Configure the scan</h2>
         </div>
         <div class="profile-row" role="group" aria-label="Scan profiles">
@@ -164,7 +242,7 @@
     <section id="wordlist" class="panel" aria-labelledby="wordlist-title">
       <div class="panel-head">
         <div>
-          <p class="step">02 · Wordlist builder</p>
+          <p class="step">03 · Wordlist builder</p>
           <h2 id="wordlist-title">Generate a focused wordlist</h2>
         </div>
         <p class="panel-note">Small starter lists built into this page — not dirsearch’s bundled dictionary. Add your own target-specific words; that’s where the real hits hide.</p>
@@ -196,7 +274,7 @@
       </div>
 
       <div class="toggle-row">
-        <label class="toggle"><input id="wl-ext-variants" type="checkbox" checked> Add extension variants from step 01</label>
+        <label class="toggle"><input id="wl-ext-variants" type="checkbox" checked> Add extension variants from step 02</label>
         <label class="toggle"><input id="wl-ext-placeholder" type="checkbox"> Add <code>.%EXT%</code> entries</label>
         <label class="toggle"><input id="wl-lowercase" type="checkbox" checked> Lowercase</label>
       </div>
@@ -218,7 +296,7 @@
     <section id="results" class="panel" aria-labelledby="results-title">
       <div class="panel-head">
         <div>
-          <p class="step">03 · Results parser</p>
+          <p class="step">04 · Results parser</p>
           <h2 id="results-title">Turn output into a report</h2>
         </div>
         <p class="panel-note">Paste dirsearch console output, a plain URL list, CSV, or JSON report. Parsing happens locally; nothing is uploaded.</p>
@@ -317,7 +395,7 @@ dirsearch -u https://example.com -e php,html,js</code></pre>
           <ul>
             <li>Start with the <strong>Polite</strong> profile. Cranking threads to 200 on a shared host is how you get banned and learn nothing.</li>
             <li>Use a focused wordlist first, then go deep. Bigger is not smarter.</li>
-            <li>Save a JSON report (<code>-O json -o report.json</code>) so step 03 can parse it cleanly.</li>
+            <li>Save a JSON report (<code>-O json -o report.json</code>) so step 04 can parse it cleanly.</li>
             <li>Watch for wildcard/soft-404 noise: identical sizes everywhere usually means the site returns 200 for everything.</li>
           </ul>
         </article>
@@ -331,10 +409,10 @@ dirsearch -u https://example.com -e php,html,js</code></pre>
           </ul>
         </article>
         <article class="guide-card">
-          <h3>What this MVP is not</h3>
+          <h3>What this is not</h3>
           <ul>
-            <li>Not a scanner. Your browser sends zero requests to the target.</li>
-            <li>Not a public scanning service. That version needs login, domain verification, rate limits, and a server you control.</li>
+            <li>Not a public scanning service. The Run panel only works when the local backend is running on your machine; this GitHub Pages copy cannot scan anything by itself.</li>
+            <li>Not safe to expose to the internet. Keep the backend on loopback, or behind a token on a network you control.</li>
             <li>Not affiliated with the dirsearch authors. Upstream is GPLv2; this page is an unofficial companion UI.</li>
           </ul>
         </article>
@@ -343,7 +421,7 @@ dirsearch -u https://example.com -e php,html,js</code></pre>
   </main>
 
   <footer class="footer wrap">
-    <p><strong>Dirsearch Web</strong> — browser-only MVP. Command builder, wordlist builder, results parser.</p>
+    <p><strong>Dirsearch Web</strong> — paste URL, click Run via the local backend, plus command builder, wordlist builder, and results parser.</p>
     <p>Upstream: <a href="https://github.com/maurosoria/dirsearch" rel="noopener" target="_blank">maurosoria/dirsearch</a> (GPLv2). This site is unofficial and not endorsed by its authors. Only test systems you own or are authorized to test.</p>
   </footer>
 

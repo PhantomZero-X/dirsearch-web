@@ -1,0 +1,15 @@
+services:
+  dirsearch-web:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    ports:
+      # Host loopback only. Do not publish this scanner to the internet.
+      - "127.0.0.1:8000:8000"
+    environment:
+      # Change this to a long random token before first run, then paste
+      # the same token into the website's backend token field.
+      DIRSEARCH_WEB_TOKEN: "change-me-to-a-long-random-token"
+    volumes:
+      - ./backend/data:/app/backend/data
+    restart: unless-stopped

@@ -1,0 +1,3 @@
+# The backend itself is Python standard library only.
+# dirsearch (GPLv2, maurosoria/dirsearch) is the scanner it runs.
+dirsearch @ git+https://github.com/maurosoria/dirsearch.git

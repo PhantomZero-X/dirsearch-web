@@ -173,3 +173,29 @@ td.path a:hover{color:var(--cyan);text-decoration:underline}
   html{scroll-behavior:auto}
   .toast{transition:none}
 }
+
+/* Run panel (local backend) */
+.panel-run{border-color:rgba(163,230,53,.4)}
+.grid-run{grid-template-columns:1fr 1fr}
+.backend-note{margin:0 0 18px}
+.backend-note code{word-break:break-all}
+.run-settings{max-width:none;margin-top:14px;font-family:var(--mono);font-size:.84rem}
+.btn-run{font-size:1.02rem;padding:12px 26px}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.pill.ok{color:var(--accent);border-color:rgba(163,230,53,.55)}
+.pill.bad{color:var(--amber);border-color:rgba(251,191,36,.55)}
+.progress-wrap{margin-top:16px;border:1px solid var(--line);border-radius:var(--radius);padding:14px;background:#060a0e}
+.progress-head{display:flex;justify-content:space-between;gap:14px;flex-wrap:wrap;margin-bottom:10px;font-weight:650}
+.progress-fill{width:35%}
+.progress-fill.running{animation:scan-slide 1.1s ease-in-out infinite alternate}
+.progress-fill.done{width:100%;animation:none}
+@keyframes scan-slide{from{margin-left:0}to{margin-left:65%}}
+.log-details{margin-top:12px;color:var(--muted)}
+.log-details summary{cursor:pointer;font-weight:650}
+.run-log{background:#060a0e;border:1px solid var(--line);border-radius:10px;padding:12px;overflow:auto;max-height:260px}
+.run-log code{color:var(--muted);white-space:pre;font-size:.82rem}
+.history-title{margin:20px 0 10px;font-size:1rem}
+@media (max-width:900px){.grid-run{grid-template-columns:1fr}}
+@media (prefers-reduced-motion:reduce){.progress-fill.running{animation:none;width:100%}}
+[hidden]{display:none!important}
+@media (max-width:560px){.nav a:last-child{display:none}}
