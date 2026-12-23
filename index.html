@@ -1,0 +1,354 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Dirsearch Web — Browser-only command, wordlist &amp; results tool</title>
+  <meta name="description" content="Unofficial browser-only companion for dirsearch: build a safe scan command, generate a custom wordlist, and parse scan results. No scanning runs in your browser and no target is contacted.">
+  <meta name="robots" content="index,follow">
+  <link rel="canonical" href="https://phantomzero-x.github.io/dirsearch-web/">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Dirsearch Web — Browser-only MVP">
+  <meta property="og:description" content="Build the dirsearch command, generate the wordlist, parse the results. The scan itself runs on your machine, where it belongs.">
+  <meta property="og:url" content="https://phantomzero-x.github.io/dirsearch-web/">
+  <meta name="theme-color" content="#070b0f">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="stylesheet" href="styles.css">
+  <script type="application/ld+json">
+  {"@context":"https://schema.org","@type":"WebApplication","name":"Dirsearch Web","applicationCategory":"SecurityApplication","operatingSystem":"Any","url":"https://phantomzero-x.github.io/dirsearch-web/","description":"Unofficial browser-only companion for dirsearch: command builder, wordlist builder, and results parser. No scanning runs in the browser.","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"}}
+  </script>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="#top" aria-label="Dirsearch Web home">
+      <span class="brand-mark" aria-hidden="true">~/</span>
+      <span>Dirsearch <strong>Web</strong></span>
+    </a>
+    <span class="badge badge-safe">Browser-only · No scanning</span>
+    <nav class="nav" aria-label="Sections">
+      <a href="#command">Command</a>
+      <a href="#wordlist">Wordlist</a>
+      <a href="#results">Results</a>
+      <a href="#guide">Guide</a>
+      <a href="https://github.com/maurosoria/dirsearch" rel="noopener" target="_blank">Upstream</a>
+    </nav>
+  </header>
+
+  <main id="top" class="wrap">
+    <section class="hero">
+      <p class="eyebrow">Unofficial companion for maurosoria/dirsearch</p>
+      <h1>Build the scan.<br>Parse the loot.<br><span class="accent">No fake browser scanning.</span></h1>
+      <p class="lede">This site never contacts your target. It builds a correct <code>dirsearch</code> command, generates a custom wordlist, and turns raw scan output into a filterable report. The actual scan runs on your machine, with your authorization, under your control.</p>
+      <div class="hero-actions">
+        <a class="btn btn-primary" href="#command">Build a command</a>
+        <a class="btn" href="#results">Parse results</a>
+      </div>
+      <div class="notice" role="note">
+        <strong>Authorized targets only.</strong>
+        <span>Only scan sites you own or have explicit permission to test. A 403 is not a vulnerability, an exposed <code>.env</code> is not permission, and “I was just checking” is not a legal defense.</span>
+      </div>
+      <ul class="hero-stats" aria-label="What this tool does">
+        <li><strong>0</strong><span>requests sent to targets</span></li>
+        <li><strong>100%</strong><span>local in your browser</span></li>
+        <li><strong>3</strong><span>tools: command · wordlist · results</span></li>
+        <li><strong>GPLv2</strong><span>upstream license respected</span></li>
+      </ul>
+    </section>
+
+    <section id="command" class="panel" aria-labelledby="command-title">
+      <div class="panel-head">
+        <div>
+          <p class="step">01 · Command builder</p>
+          <h2 id="command-title">Configure the scan</h2>
+        </div>
+        <div class="profile-row" role="group" aria-label="Scan profiles">
+          <button type="button" class="chip profile" data-profile="polite">Polite</button>
+          <button type="button" class="chip profile is-active" data-profile="standard">Standard</button>
+          <button type="button" class="chip profile" data-profile="deep">Deep</button>
+          <button type="button" class="chip profile" data-profile="api">API hunt</button>
+        </div>
+      </div>
+
+      <div class="grid grid-command">
+        <div class="field field-wide">
+          <label for="target">Target URL <span class="hint">you own / are authorized to test</span></label>
+          <input id="target" type="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://example.com" value="https://example.com">
+          <p class="field-msg" id="target-msg" aria-live="polite"></p>
+        </div>
+
+        <fieldset class="field field-wide">
+          <legend>Extensions <span class="hint">-e</span></legend>
+          <div class="chip-row" id="ext-chips"></div>
+          <input id="custom-ext" type="text" autocomplete="off" spellcheck="false" placeholder="Custom extensions, e.g. asp,aspx,jsp">
+        </fieldset>
+
+        <div class="field">
+          <label for="wordlist-path">Wordlist file <span class="hint">-w, optional</span></label>
+          <input id="wordlist-path" type="text" autocomplete="off" spellcheck="false" placeholder="wordlist.txt">
+        </div>
+        <div class="field">
+          <label for="wordlist-categories">Bundled categories <span class="hint">if no file</span></label>
+          <input id="wordlist-categories" type="text" autocomplete="off" spellcheck="false" placeholder="common,conf,web">
+        </div>
+
+        <div class="field">
+          <label for="threads">Threads <span class="hint">-t</span></label>
+          <input id="threads" type="number" min="1" max="200" step="1" value="20">
+        </div>
+        <div class="field">
+          <label for="max-rate">Max rate / sec <span class="hint">--max-rate</span></label>
+          <input id="max-rate" type="number" min="0" max="10000" step="1" value="50">
+        </div>
+        <div class="field">
+          <label for="delay">Delay (sec) <span class="hint">--delay</span></label>
+          <input id="delay" type="number" min="0" max="60" step="0.1" value="0">
+        </div>
+        <div class="field">
+          <label for="timeout">Timeout (sec) <span class="hint">--timeout</span></label>
+          <input id="timeout" type="number" min="1" max="120" step="1" value="10">
+        </div>
+
+        <div class="field">
+          <label for="include-status">Include status <span class="hint">-i</span></label>
+          <input id="include-status" type="text" autocomplete="off" spellcheck="false" placeholder="200,301,403">
+        </div>
+        <div class="field">
+          <label for="exclude-status">Exclude status <span class="hint">-x</span></label>
+          <input id="exclude-status" type="text" autocomplete="off" spellcheck="false" placeholder="404" value="404">
+        </div>
+        <div class="field">
+          <label for="output-format">Report format <span class="hint">-O</span></label>
+          <select id="output-format">
+            <option value="none">None</option>
+            <option value="json" selected>JSON</option>
+            <option value="csv">CSV</option>
+            <option value="md">Markdown</option>
+            <option value="html">HTML</option>
+            <option value="plain">Plain</option>
+            <option value="simple">Simple</option>
+            <option value="xml">XML</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="output-file">Report file <span class="hint">-o</span></label>
+          <input id="output-file" type="text" autocomplete="off" spellcheck="false" placeholder="report.json" value="report.json">
+        </div>
+      </div>
+
+      <div class="toggle-row">
+        <label class="toggle"><input id="recursive" type="checkbox"> Recursive <span>-r</span></label>
+        <label class="toggle">Depth <input id="depth" type="number" min="1" max="10" step="1" value="2" aria-label="Max recursion depth"></label>
+        <label class="toggle"><input id="follow" type="checkbox"> Follow redirects <span>-F</span></label>
+        <label class="toggle"><input id="force-ext" type="checkbox"> Force extensions <span>-f</span></label>
+        <label class="toggle"><input id="random-agent" type="checkbox"> Random agent</label>
+        <label class="toggle"><input id="crawl" type="checkbox"> Crawl <span>--crawl</span></label>
+        <label class="toggle"><input id="find-backup" type="checkbox"> Find backups</label>
+      </div>
+
+      <div class="command-box">
+        <div class="command-head">
+          <span>Run this on your machine</span>
+          <span class="estimate" id="estimate"></span>
+        </div>
+        <pre><code id="command-output" tabindex="0"></code></pre>
+        <div class="command-actions">
+          <button type="button" class="btn btn-primary" id="copy-command">Copy command</button>
+          <button type="button" class="btn" id="download-script">Download .sh</button>
+          <button type="button" class="btn" id="reset-command">Reset</button>
+        </div>
+        <ul class="warnings" id="command-warnings" aria-live="polite"></ul>
+      </div>
+    </section>
+
+    <section id="wordlist" class="panel" aria-labelledby="wordlist-title">
+      <div class="panel-head">
+        <div>
+          <p class="step">02 · Wordlist builder</p>
+          <h2 id="wordlist-title">Generate a focused wordlist</h2>
+        </div>
+        <p class="panel-note">Small starter lists built into this page — not dirsearch’s bundled dictionary. Add your own target-specific words; that’s where the real hits hide.</p>
+      </div>
+
+      <div class="grid grid-wordlist">
+        <div class="field">
+          <label for="preset">Starter list</label>
+          <select id="preset">
+            <option value="common" selected>Common paths</option>
+            <option value="admin">Admin &amp; login</option>
+            <option value="api">API &amp; docs</option>
+            <option value="sensitive">Sensitive files</option>
+            <option value="">None — only my words</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="prefixes">Prefixes <span class="hint">comma separated</span></label>
+          <input id="prefixes" type="text" autocomplete="off" spellcheck="false" placeholder="api, v1, admin">
+        </div>
+        <div class="field">
+          <label for="suffixes">Suffixes <span class="hint">comma separated</span></label>
+          <input id="suffixes" type="text" autocomplete="off" spellcheck="false" placeholder="-old, _backup, ~">
+        </div>
+        <div class="field field-wide">
+          <label for="base-words">Your words <span class="hint">one per line — product names, old routes, staging names</span></label>
+          <textarea id="base-words" rows="5" spellcheck="false" placeholder="internal-tools&#10;legacy-portal&#10;beta"></textarea>
+        </div>
+      </div>
+
+      <div class="toggle-row">
+        <label class="toggle"><input id="wl-ext-variants" type="checkbox" checked> Add extension variants from step 01</label>
+        <label class="toggle"><input id="wl-ext-placeholder" type="checkbox"> Add <code>.%EXT%</code> entries</label>
+        <label class="toggle"><input id="wl-lowercase" type="checkbox" checked> Lowercase</label>
+      </div>
+
+      <div class="command-box">
+        <div class="command-head">
+          <span id="wordlist-count">0 entries</span>
+          <span class="estimate" id="wordlist-note"></span>
+        </div>
+        <pre class="wordlist-preview"><code id="wordlist-preview" tabindex="0"></code></pre>
+        <div class="command-actions">
+          <button type="button" class="btn btn-primary" id="download-wordlist">Download wordlist.txt</button>
+          <button type="button" class="btn" id="copy-wordlist">Copy wordlist</button>
+          <button type="button" class="btn" id="use-wordlist">Use in command (-w wordlist.txt)</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="results" class="panel" aria-labelledby="results-title">
+      <div class="panel-head">
+        <div>
+          <p class="step">03 · Results parser</p>
+          <h2 id="results-title">Turn output into a report</h2>
+        </div>
+        <p class="panel-note">Paste dirsearch console output, a plain URL list, CSV, or JSON report. Parsing happens locally; nothing is uploaded.</p>
+      </div>
+
+      <div class="field">
+        <label for="results-input">Scan output</label>
+        <textarea id="results-input" rows="8" spellcheck="false" placeholder="[12:03:04] 200 - 1KB - /admin/&#10;[12:03:05] 301 - 123B - /login -&gt; https://example.com/login/&#10;[12:03:06] 403 - 512B - /.env"></textarea>
+      </div>
+      <div class="command-actions">
+        <button type="button" class="btn btn-primary" id="parse-results">Parse results</button>
+        <button type="button" class="btn" id="load-sample">Load sample</button>
+        <label class="btn file-btn">Open report file<input id="results-file" type="file" accept=".txt,.json,.csv,.md,.log" hidden></label>
+        <button type="button" class="btn" id="clear-results">Clear</button>
+      </div>
+      <p class="field-msg" id="results-msg" aria-live="polite"></p>
+
+      <div id="results-report" hidden>
+        <div class="stat-grid" id="result-stats"></div>
+        <div class="bars" id="status-bars" aria-label="Results by status class"></div>
+
+        <div class="filter-row">
+          <div class="field">
+            <label for="filter-query">Search path</label>
+            <input id="filter-query" type="search" autocomplete="off" placeholder="admin, .env, api…">
+          </div>
+          <div class="field">
+            <label for="filter-status">Status</label>
+            <select id="filter-status">
+              <option value="all">All statuses</option>
+              <option value="2xx">2xx success</option>
+              <option value="3xx">3xx redirect</option>
+              <option value="4xx">4xx client error</option>
+              <option value="5xx">5xx server error</option>
+              <option value="200">200</option>
+              <option value="301">301</option>
+              <option value="302">302</option>
+              <option value="401">401</option>
+              <option value="403">403</option>
+              <option value="500">500</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="filter-priority">Review priority</label>
+            <select id="filter-priority">
+              <option value="all">All priorities</option>
+              <option value="high">High — review first</option>
+              <option value="medium">Medium</option>
+              <option value="low">Low</option>
+              <option value="info">Info</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="sort-results">Sort</label>
+            <select id="sort-results">
+              <option value="priority">Priority</option>
+              <option value="status">Status</option>
+              <option value="size">Size</option>
+              <option value="path">Path A–Z</option>
+            </select>
+          </div>
+        </div>
+
+        <p class="panel-note" id="showing-count"></p>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Status</th><th>Path</th><th>Size</th><th>Redirect</th><th>Priority</th></tr></thead>
+            <tbody id="results-body"></tbody>
+          </table>
+        </div>
+        <div class="command-actions">
+          <button type="button" class="btn" id="export-csv">Export filtered CSV</button>
+          <button type="button" class="btn" id="export-json">Export filtered JSON</button>
+          <button type="button" class="btn" id="copy-urls">Copy filtered URLs</button>
+        </div>
+        <p class="panel-note">Priority is a triage hint based on path names and status — not proof of a vulnerability. Verify manually, on systems you are authorized to test.</p>
+      </div>
+    </section>
+
+    <section id="guide" class="panel" aria-labelledby="guide-title">
+      <p class="step">Guide</p>
+      <h2 id="guide-title">Install dirsearch, run it yourself</h2>
+      <div class="grid grid-guide">
+        <article class="guide-card">
+          <h3>1 · Install</h3>
+          <p>dirsearch needs Python 3.11+.</p>
+          <pre><code>git clone https://github.com/maurosoria/dirsearch.git --depth 1
+cd dirsearch
+python3 dirsearch.py -u https://example.com -e php,html,js</code></pre>
+          <p>Or install from GitHub with pip:</p>
+          <pre><code>pip3 install git+https://github.com/maurosoria/dirsearch.git
+dirsearch -u https://example.com -e php,html,js</code></pre>
+        </article>
+        <article class="guide-card">
+          <h3>2 · Scan politely</h3>
+          <ul>
+            <li>Start with the <strong>Polite</strong> profile. Cranking threads to 200 on a shared host is how you get banned and learn nothing.</li>
+            <li>Use a focused wordlist first, then go deep. Bigger is not smarter.</li>
+            <li>Save a JSON report (<code>-O json -o report.json</code>) so step 03 can parse it cleanly.</li>
+            <li>Watch for wildcard/soft-404 noise: identical sizes everywhere usually means the site returns 200 for everything.</li>
+          </ul>
+        </article>
+        <article class="guide-card">
+          <h3>3 · Triage</h3>
+          <ul>
+            <li><strong>200</strong> on <code>.env</code>, <code>.git/HEAD</code>, backups, or dumps: stop, verify, fix, rotate secrets.</li>
+            <li><strong>401/403</strong> means “exists, blocked” — interesting, not automatically a bug.</li>
+            <li><strong>301/302</strong> to login usually means the route exists behind auth.</li>
+            <li><strong>500</strong> on odd paths can leak stack traces. Check the body, not just the code.</li>
+          </ul>
+        </article>
+        <article class="guide-card">
+          <h3>What this MVP is not</h3>
+          <ul>
+            <li>Not a scanner. Your browser sends zero requests to the target.</li>
+            <li>Not a public scanning service. That version needs login, domain verification, rate limits, and a server you control.</li>
+            <li>Not affiliated with the dirsearch authors. Upstream is GPLv2; this page is an unofficial companion UI.</li>
+          </ul>
+        </article>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer wrap">
+    <p><strong>Dirsearch Web</strong> — browser-only MVP. Command builder, wordlist builder, results parser.</p>
+    <p>Upstream: <a href="https://github.com/maurosoria/dirsearch" rel="noopener" target="_blank">maurosoria/dirsearch</a> (GPLv2). This site is unofficial and not endorsed by its authors. Only test systems you own or are authorized to test.</p>
+  </footer>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <script src="logic.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

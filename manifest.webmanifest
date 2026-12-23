@@ -1,0 +1,1 @@
+{"background_color":"#070b0f","description":"Browser-only dirsearch command builder, wordlist builder, and results parser. No scanning runs in the browser.","display":"standalone","icons":[{"sizes":"any","src":"icon.svg","type":"image/svg+xml"}],"name":"Dirsearch Web","short_name":"Dirsearch Web","start_url":".","theme_color":"#070b0f"}
